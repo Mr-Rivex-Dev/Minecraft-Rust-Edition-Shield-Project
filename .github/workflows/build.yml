@@ -1,0 +1,94 @@
+name: Minecraft Rust Edition - Build EXE and APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Build Windows EXE and Setup
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract source ZIP if uploaded as one file
+        shell: pwsh
+        run: |
+          $archive = Get-ChildItem -Path . -Filter 'Minecraft-Rust-Edition-Source.zip' -Recurse -File | Select-Object -First 1
+          if ($archive) {
+            Expand-Archive -Path $archive.FullName -DestinationPath . -Force
+          }
+          if (!(Test-Path 'Cargo.toml') -and (Test-Path 'Minecraft-Rust-Edition')) {
+            Copy-Item 'Minecraft-Rust-Edition\*' -Destination . -Recurse -Force
+          }
+          if (!(Test-Path 'Cargo.toml') -or !(Test-Path 'src\main.rs')) {
+            Write-Error 'Cargo.toml or src/main.rs missing. Upload the full source ZIP or the complete project tree.'
+          }
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release EXE
+        run: cargo build --release
+
+      - name: Upload portable EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minecraft-Rust-Edition-Windows-Portable
+          path: target/release/minecraft_rust_edition.exe
+          if-no-files-found: error
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build installer (if script exists)
+        shell: pwsh
+        run: |
+          if (Test-Path 'installer/MinecraftRustEdition.iss') {
+            iscc 'installer/MinecraftRustEdition.iss'
+          } else {
+            Write-Host 'Installer script not found; skipping Setup.exe.'
+          }
+
+      - name: Upload Setup EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minecraft-Rust-Edition-Windows-Setup
+          path: installer/output/Minecraft-Rust-Edition-Setup.exe
+          if-no-files-found: warn
+
+  android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract source ZIP if uploaded as one file
+        run: |
+          if [ -f Minecraft-Rust-Edition-Source.zip ]; then
+            unzip -o Minecraft-Rust-Edition-Source.zip -d extracted-source
+            cp -a extracted-source/. .
+          fi
+          if [ ! -f Cargo.toml ] || [ ! -f src/main.rs ]; then
+            echo 'Cargo.toml or src/main.rs missing. Upload the full source ZIP or complete project.'
+            exit 1
+          fi
+
+      - name: Build APK with cargo-quad-apk
+        run: |
+          docker run --rm -v "$PWD:/root/src" -w /root/src notfl3/cargo-apk cargo quad-apk build --release
+
+      - name: Find and upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Minecraft-Rust-Edition-Android-APK
+          path: |
+            target/android-artifacts/**/*.apk
+            target/**/*.apk
+          if-no-files-found: error
