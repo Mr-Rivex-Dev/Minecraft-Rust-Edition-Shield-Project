@@ -1,0 +1,25 @@
+[package]
+name = "minecraft-rust-edition"
+version = "0.1.0"
+edition = "2021"
+authors = ["Minecraft Rust Edition contributors"]
+description = "Offline voxel sandbox game built with Rust and Macroquad"
+license = "MIT"
+
+[dependencies]
+macroquad = "0.4.14"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+gif = "0.13"
+
+[package.metadata.android]
+app_name = "Minecraft Rust Edition"
+package_name = "dev.shield.minecraftrustedition"
+android_version = 35
+min_sdk_version = 23
+target_sdk_version = 35
+build_targets = ["aarch64-linux-android"]
+fullscreen = true
+
+[package.metadata.android.application_attributes]
+"android:hardwareAccelerated" = "true"
